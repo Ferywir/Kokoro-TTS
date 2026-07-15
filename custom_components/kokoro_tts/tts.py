@@ -38,6 +38,7 @@ from .const import (
     DOMAIN,
     LANGUAGE_CODE_MAP,
     LANGUAGE_HA_CODE_MAP,
+    PRONUNCIATION_FIXES,
     STREAM_SAFE_FORMATS,
     SUPPORTED_LANGUAGES,
 )
@@ -73,6 +74,25 @@ def split_sentences(buffer: str) -> tuple[list[str], str]:
             sentences.append(sentence)
         last_end = match.end()
     return sentences, buffer[last_end:]
+
+
+_PRONUNCIATION_PATTERN = (
+    re.compile(
+        r"\b(" + "|".join(re.escape(word) for word in PRONUNCIATION_FIXES) + r")\b",
+        re.IGNORECASE,
+    )
+    if PRONUNCIATION_FIXES
+    else None
+)
+
+
+def apply_pronunciation_fixes(text: str) -> str:
+    """Rewrite words the phonemizer mispronounces (whole-word, case-insensitive)."""
+    if _PRONUNCIATION_PATTERN is None:
+        return text
+    return _PRONUNCIATION_PATTERN.sub(
+        lambda match: PRONUNCIATION_FIXES[match.group(0).lower()], text
+    )
 
 
 async def async_setup_entry(
@@ -195,7 +215,7 @@ class KokoroTTSEntity(TextToSpeechEntity):
         persona = resolved["persona"]
         payload: dict[str, Any] = {
             "model": self._model,
-            "input": message,
+            "input": apply_pronunciation_fixes(message),
             "voice": persona or "af_heart",
             "response_format": resolved["fmt"],
             "download_format": resolved["fmt"],

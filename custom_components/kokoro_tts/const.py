@@ -164,6 +164,15 @@ SUPPORTED_LANGUAGES: list[str] = sorted(set(LANGUAGE_HA_CODE_MAP.values()))
 # Used when no language is configured, or when "All Languages" is selected.
 DEFAULT_HA_LANGUAGE = "en"
 
+# Words the phonemizer mispronounces, mapped to a spelling that reads correctly.
+# Applied whole-word and case-insensitively to the text sent to Kokoro (see
+# apply_pronunciation_fixes in tts.py). Empty map is a no-op.
+# NOTE: always verify a replacement in the /web/ player before trusting it.
+PRONUNCIATION_FIXES: dict[str, str] = {
+    "rythme": "rytme",
+    "rythmes": "rytmes",
+}
+
 # Consolidated defaults dictionary
 DEFAULTS: dict[str, Any] = {
     CONF_API_KEY: DEFAULT_API_KEY,
