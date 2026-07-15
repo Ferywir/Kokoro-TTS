@@ -171,6 +171,8 @@ DEFAULT_HA_LANGUAGE = "en"
 PRONUNCIATION_FIXES: dict[str, str] = {
     "rythme": "rytme",
     "rythmes": "rytmes",
+    "élisabeth": "Élizabète",
+    "elisabeth": "Élizabète",
 }
 
 # Consolidated defaults dictionary
