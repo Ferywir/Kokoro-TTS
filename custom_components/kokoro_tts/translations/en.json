@@ -19,7 +19,8 @@
           "persona": "Persona",
           "speed": "Speech speed (0.25x - 4.0x)",
           "format": "Audio format",
-          "sample_rate": "Sample rate (Hz)"
+          "sample_rate": "Sample rate (Hz)",
+          "pronunciation_fixes": "Pronunciation lexicon (one word=replacement per line)"
         }
       },
       "reauth_confirm": {
@@ -59,7 +60,8 @@
           "persona": "Persona",
           "speed": "Speech speed (0.25x - 4.0x)",
           "format": "Audio format",
-          "sample_rate": "Sample rate (Hz)"
+          "sample_rate": "Sample rate (Hz)",
+          "pronunciation_fixes": "Pronunciation lexicon (one word=replacement per line)"
         }
       }
     },

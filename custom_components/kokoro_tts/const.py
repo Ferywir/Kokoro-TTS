@@ -164,16 +164,23 @@ SUPPORTED_LANGUAGES: list[str] = sorted(set(LANGUAGE_HA_CODE_MAP.values()))
 # Used when no language is configured, or when "All Languages" is selected.
 DEFAULT_HA_LANGUAGE = "en"
 
-# Words the phonemizer mispronounces, mapped to a spelling that reads correctly.
-# Applied whole-word and case-insensitively to the text sent to Kokoro (see
-# apply_pronunciation_fixes in tts.py). Empty map is a no-op.
+# Per-entry pronunciation lexicon: one "word=replacement" per line, applied
+# whole-word and case-insensitively to the text sent to Kokoro so words the
+# phonemizer mispronounces can be respelled (see parse_pronunciation_lexicon /
+# _apply_pronunciation_fixes in tts.py). Blank lines and lines starting with '#'
+# are ignored; an empty lexicon is a no-op. Because each config entry targets a
+# single language, the lexicon is naturally scoped to that language.
 # NOTE: always verify a replacement in the /web/ player before trusting it.
-PRONUNCIATION_FIXES: dict[str, str] = {
-    "rythme": "rytme",
-    "rythmes": "rytmes",
-    "élisabeth": "Élizabète",
-    "elisabeth": "Élizabète",
-}
+CONF_PRONUNCIATION = "pronunciation_fixes"
+DEFAULT_PRONUNCIATION = "\n".join(
+    [
+        "# One replacement per line: word=replacement",
+        "rythme=rytme",
+        "rythmes=rytmes",
+        "élisabeth=Élizabète",
+        "elisabeth=Élizabète",
+    ]
+)
 
 # Consolidated defaults dictionary
 DEFAULTS: dict[str, Any] = {
@@ -186,4 +193,5 @@ DEFAULTS: dict[str, Any] = {
     CONF_FORMAT: DEFAULT_FORMAT,
     CONF_SAMPLE_RATE: DEFAULT_SAMPLE_RATE,
     CONF_VOLUME_MULTIPLIER: DEFAULT_VOLUME_MULTIPLIER,
+    CONF_PRONUNCIATION: DEFAULT_PRONUNCIATION,
 }

@@ -25,12 +25,14 @@ from .const import (
     CONF_LANGUAGE,
     CONF_MODEL,
     CONF_PERSONA,
+    CONF_PRONUNCIATION,
     CONF_SAMPLE_RATE,
     CONF_SPEED,
     DEFAULT_API_KEY,
     DEFAULT_FORMAT,
     DEFAULT_HA_LANGUAGE,
     DEFAULT_MODEL,
+    DEFAULT_PRONUNCIATION,
     DEFAULT_SAMPLE_RATE,
     DEFAULT_SPEED,
     DEFAULT_STREAM_FORMAT,
@@ -38,7 +40,6 @@ from .const import (
     DOMAIN,
     LANGUAGE_CODE_MAP,
     LANGUAGE_HA_CODE_MAP,
-    PRONUNCIATION_FIXES,
     STREAM_SAFE_FORMATS,
     SUPPORTED_LANGUAGES,
 )
@@ -76,23 +77,26 @@ def split_sentences(buffer: str) -> tuple[list[str], str]:
     return sentences, buffer[last_end:]
 
 
-_PRONUNCIATION_PATTERN = (
-    re.compile(
-        r"\b(" + "|".join(re.escape(word) for word in PRONUNCIATION_FIXES) + r")\b",
-        re.IGNORECASE,
-    )
-    if PRONUNCIATION_FIXES
-    else None
-)
+def parse_pronunciation_lexicon(text: str | None) -> dict[str, str]:
+    """Parse a "word=replacement" per-line lexicon into a dict.
 
-
-def apply_pronunciation_fixes(text: str) -> str:
-    """Rewrite words the phonemizer mispronounces (whole-word, case-insensitive)."""
-    if _PRONUNCIATION_PATTERN is None:
-        return text
-    return _PRONUNCIATION_PATTERN.sub(
-        lambda match: PRONUNCIATION_FIXES[match.group(0).lower()], text
-    )
+    Blank lines and lines starting with '#' are ignored, as are lines without a
+    '=' or with an empty side. Keys are stored lower-cased so matching is
+    case-insensitive; values keep their casing.
+    """
+    fixes: dict[str, str] = {}
+    for raw_line in (text or "").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        word, sep, replacement = line.partition("=")
+        if not sep:
+            continue
+        word = word.strip()
+        replacement = replacement.strip()
+        if word and replacement:
+            fixes[word.lower()] = replacement
+    return fixes
 
 
 async def async_setup_entry(
@@ -114,6 +118,7 @@ async def async_setup_entry(
     fmt = (merged.get(CONF_FORMAT, DEFAULT_FORMAT) or DEFAULT_FORMAT).lower()
     sample_rate = int(merged.get(CONF_SAMPLE_RATE, DEFAULT_SAMPLE_RATE))
     language = merged.get(CONF_LANGUAGE)
+    pronunciation = merged.get(CONF_PRONUNCIATION, DEFAULT_PRONUNCIATION)
 
     entity = KokoroTTSEntity(
         name=name,
@@ -125,6 +130,7 @@ async def async_setup_entry(
         fmt=fmt,
         sample_rate=sample_rate,
         language=language,
+        pronunciation=pronunciation,
     )
     async_add_entities([entity])
 
@@ -143,6 +149,7 @@ class KokoroTTSEntity(TextToSpeechEntity):
         fmt: str,
         sample_rate: int,
         language: str | None = None,
+        pronunciation: str | None = None,
     ) -> None:
         """Initialize the TTS entity."""
         super().__init__()
@@ -156,6 +163,20 @@ class KokoroTTSEntity(TextToSpeechEntity):
         self._fmt = fmt
         self._sample_rate = sample_rate
         self._language = language
+
+        # Compile the pronunciation lexicon once per entity. Parsed from the
+        # per-entry option, so it is re-read whenever the entry is reloaded.
+        self._pronunciation_fixes = parse_pronunciation_lexicon(pronunciation)
+        self._pronunciation_pattern = (
+            re.compile(
+                r"\b("
+                + "|".join(re.escape(word) for word in self._pronunciation_fixes)
+                + r")\b",
+                re.IGNORECASE,
+            )
+            if self._pronunciation_fixes
+            else None
+        )
 
         # Required TTS entity attributes.
         # Advertise every language Kokoro can speak: Home Assistant hides the
@@ -196,6 +217,17 @@ class KokoroTTSEntity(TextToSpeechEntity):
             return persona[0].lower()
         return None
 
+    def _apply_pronunciation_fixes(self, text: str) -> str:
+        """Rewrite words the phonemizer mispronounces (whole-word, case-insensitive)."""
+        if self._pronunciation_pattern is None:
+            return text
+        return self._pronunciation_pattern.sub(
+            lambda match: self._pronunciation_fixes.get(
+                match.group(0).lower(), match.group(0)
+            ),
+            text,
+        )
+
     def _resolve_options(self, options: dict[str, Any] | None) -> dict[str, Any]:
         """Merge entity defaults with per-call options."""
         opts = options or {}
@@ -215,7 +247,7 @@ class KokoroTTSEntity(TextToSpeechEntity):
         persona = resolved["persona"]
         payload: dict[str, Any] = {
             "model": self._model,
-            "input": apply_pronunciation_fixes(message),
+            "input": self._apply_pronunciation_fixes(message),
             "voice": persona or "af_heart",
             "response_format": resolved["fmt"],
             "download_format": resolved["fmt"],

@@ -21,6 +21,7 @@ from .const import (
     CONF_LANGUAGE,
     CONF_MODEL,
     CONF_PERSONA,
+    CONF_PRONUNCIATION,
     CONF_SAMPLE_RATE,
     CONF_SEX,
     CONF_SPEED,
@@ -332,6 +333,15 @@ def _details_schema(
     schema[vol.Optional(CONF_SAMPLE_RATE, default=default_sr)] = selector.selector(
         {"select": {"options": _SAMPLE_RATE_OPTIONS, "mode": "dropdown"}}
     )
+
+    # Pronunciation lexicon: one "word=replacement" per line, applied to the text
+    # sent to Kokoro so mispronounced words can be respelled.
+    schema[
+        vol.Optional(
+            CONF_PRONUNCIATION,
+            default=ui.get(CONF_PRONUNCIATION, DEFAULTS[CONF_PRONUNCIATION]),
+        )
+    ] = selector.selector({"text": {"multiline": True}})
 
     return vol.Schema(schema)
 
